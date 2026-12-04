@@ -1,24 +1,45 @@
 #!/bin/bash
-# Collects one raw sample: Steam front page, prices, player counts, Discord counts
-APPIDS="4115450,1091500,252490,413150,4530370"
-INVITES="phantombladezero cyberpunkgame rust stardewvalley footballmanager"
 
-DIR=raw/$(date +%Y-%m-%d)
-FILE=$DIR/$(date +%H%M).json
-mkdir -p $DIR
+
+# --- Game list ---
+# Phantom Blade Zero, Cyberpunk 2077, Rust, Stardew Valley, Football Manager 27,
+# Dead by Daylight, Fallout 76, The Elder Scrolls Online, RimWorld, DayZ,
+# Planet Zoo 2, Final Fantasy XIV Online, Hearts of Iron IV, Hogwarts Legacy,
+# Dune: Awakening, Helldivers 2, ARC Raiders, Terraria, Phasmophobia,
+# Sea of Thieves, Subnautica, Ready or Not, Satisfactory, Hunt: Showdown 1896,
+# Valheim, Enshrouded, No Man's Sky, 7 Days to Die, Factorio, V Rising
+APPIDS="4115450,1091500,252490,413150,4530370,381210,1151340,306130,294100,221100,3219030,39210,394360,990080,1172710,553850,1808500,105600,739630,1172620,264710,1144200,526870,594650,892970,1203620,275850,251570,427520,1604030"
+INVITES="phantombladezero cyberpunkgame rust stardewvalley footballmanager deadbydaylight fallout76 elderscrollsonline rimworld dayz planetzoo ffxiv hoi4 hogwartslegacy duneawakening helldivers arcraiders terraria phasmophobia seaofthieves subnautica readyornot satisfactory huntshowdown valheim enshrouded nomanssky 7daystodie factorio vrising"
+
+NOW=$(date -u +%Y-%m-%d/%H%M)
+FILE="raw/$NOW.json"
+DIR="raw/$(echo "$NOW" | cut -d/ -f1)"
+
+if [ -e "$FILE" ]; then
+    echo "File already exists: $FILE" >&2
+    exit 1
+fi
+mkdir -p "$DIR"
+
+# --- temporary file in the project root (same disk as raw/) ---
+TMP=$(mktemp collect.XXXXXX.tmp)
+
+
+CURL="curl -sS --fail --max-time 30"
+FAIL=0
 
 {
   echo '{"featured":'
-  wget -qO- "https://store.steampowered.com/api/featuredcategories?cc=il"
+  $CURL "https://store.steampowered.com/api/featuredcategories?cc=il" || FAIL=1
   echo ',"prices":'
-  wget -qO- "https://store.steampowered.com/api/appdetails?appids=$APPIDS&cc=il&filters=price_overview"
+  $CURL "https://store.steampowered.com/api/appdetails?appids=$APPIDS&cc=il&filters=price_overview" || FAIL=1
   echo ',"players":{'
   first=1
-  for id in $(echo $APPIDS | tr "," " "); do
+  for id in $(echo "$APPIDS" | tr "," " "); do
     [ $first = 1 ] || echo ','
     first=0
     echo "\"$id\":"
-    wget -qO- "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$id"
+    $CURL "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$id" || FAIL=1
   done
   echo '},"discord":{'
   first=1
@@ -26,9 +47,18 @@ mkdir -p $DIR
     [ $first = 1 ] || echo ','
     first=0
     echo "\"$code\":"
-    wget -qO- "https://discord.com/api/v10/invites/$code?with_counts=true"
+    $CURL "https://discord.com/api/v10/invites/$code?with_counts=true" || FAIL=1
   done
   echo '}}'
-} > $FILE
+} > "$TMP"
 
+
+if [ $FAIL -ne 0 ] || ! jq empty "$TMP" 2>/dev/null; then
+    echo "Collection failed, nothing saved to raw/" >&2
+    rm -f "$TMP"
+    exit 1
+fi
+
+mv "$TMP" "$FILE"
 echo "Saved $FILE"
+exit 0
