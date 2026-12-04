@@ -25,7 +25,8 @@ mkdir -p "$DIR"
 TMP=$(mktemp collect.XXXXXX.tmp)
 
 
-CURL="curl -sS --fail --max-time 30"
+# --retry: on a temporary error (like 429 Too Many Requests) wait and try again
+CURL="curl -sS --fail --max-time 30 --retry 3 --retry-delay 5"
 FAIL=0
 
 {
@@ -40,6 +41,7 @@ FAIL=0
     first=0
     echo "\"$id\":"
     $CURL "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$id" || FAIL=1
+    sleep 0.5   # small pause so Steam does not rate-limit us
   done
   echo '},"discord":{'
   first=1
@@ -48,6 +50,7 @@ FAIL=0
     first=0
     echo "\"$code\":"
     $CURL "https://discord.com/api/v10/invites/$code?with_counts=true" || FAIL=1
+    sleep 1     # pause between Discord requests to avoid error 429
   done
   echo '}}'
 } > "$TMP"
@@ -62,3 +65,4 @@ fi
 mv "$TMP" "$FILE"
 echo "Saved $FILE"
 exit 0
+
