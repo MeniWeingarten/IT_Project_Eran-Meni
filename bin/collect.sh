@@ -21,26 +21,52 @@ if [ -e "$FILE" ]; then
 fi
 mkdir -p "$DIR"
 
-# --- temporary file in the project root (same disk as raw/) ---
+# --- temporary file in the project root (same disk as raw/), outside raw/ ---
 TMP=$(mktemp collect.XXXXXX.tmp)
 
+# --- fetch URL: download one response, print it only if it is valid ---
+# (a) --retry / --retry-delay: retry temporary errors, with a pause between tries
+# (b) --max-time: stop a request that hangs or is too large
+# (c) --user-agent: identify the project to the server's admin
+# (d) print the body only if the status code is 200, the body is not empty
+#     and it is valid JSON
+fetch() {
+    local body code
+    body=$(mktemp)
+    code=$(curl -sS --max-time 60 --retry 3 --retry-delay 5 --retry-all-errors \
+                --user-agent "SteamDiscordAnalysis/1.0 (Michel Weingarten & Eran Golani; michel.weingarten@post.runi.ac.il, eran.golani@post.runi.ac.il; +https://github.com/MeniWeingarten/IT_Project_Eran-Meni) curl" \
+                -o "$body" -w "%{http_code}" "$1")
 
-# --retry: on a temporary error (like 429 Too Many Requests) wait and try again
-CURL="curl -sS --fail --max-time 30 --retry 3 --retry-delay 5"
+    if [ "$code" != "200" ]; then
+        echo "HTTP $code from $1" >&2
+        rm -f "$body"
+        return 1
+    fi
+    if [ ! -s "$body" ] || ! jq empty "$body" 2>/dev/null; then
+        echo "Empty or invalid JSON from $1" >&2
+        rm -f "$body"
+        return 1
+    fi
+
+    cat "$body"
+    rm -f "$body"
+    return 0
+}
+
 FAIL=0
 
 {
   echo '{"featured":'
-  $CURL "https://store.steampowered.com/api/featuredcategories?cc=il" || FAIL=1
+  fetch "https://store.steampowered.com/api/featuredcategories?cc=il" || FAIL=1
   echo ',"prices":'
-  $CURL "https://store.steampowered.com/api/appdetails?appids=$APPIDS&cc=il&filters=price_overview" || FAIL=1
+  fetch "https://store.steampowered.com/api/appdetails?appids=$APPIDS&cc=il&filters=price_overview" || FAIL=1
   echo ',"players":{'
   first=1
   for id in $(echo "$APPIDS" | tr "," " "); do
     [ $first = 1 ] || echo ','
     first=0
     echo "\"$id\":"
-    $CURL "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$id" || FAIL=1
+    fetch "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$id" || FAIL=1
     sleep 0.5   # small pause so Steam does not rate-limit us
   done
   echo '},"discord":{'
@@ -49,14 +75,15 @@ FAIL=0
     [ $first = 1 ] || echo ','
     first=0
     echo "\"$code\":"
-    $CURL "https://discord.com/api/v10/invites/$code?with_counts=true" || FAIL=1
+    fetch "https://discord.com/api/v10/invites/$code?with_counts=true" || FAIL=1
     sleep 1     # pause between Discord requests to avoid error 429
   done
   echo '}}'
 } > "$TMP"
 
 
-if [ $FAIL -ne 0 ] || ! jq empty "$TMP" 2>/dev/null; then
+# --- final check of the whole file before it enters raw/ ---
+if [ $FAIL -ne 0 ] || [ ! -s "$TMP" ] || ! jq empty "$TMP" 2>/dev/null; then
     echo "Collection failed, nothing saved to raw/" >&2
     rm -f "$TMP"
     exit 1
@@ -65,4 +92,3 @@ fi
 mv "$TMP" "$FILE"
 echo "Saved $FILE"
 exit 0
-
