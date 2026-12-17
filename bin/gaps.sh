@@ -1,5 +1,5 @@
 #!/bin/bash
-# gaps.sh - prints the date and hour of every sample that is missing from raw/
+# gaps.sh - checks every hour since 4 Dec 2026 and prints the ones with no sample in raw/
 # Run from the main project folder: ./bin/gaps.sh
 #
 # cron runs collect.sh every hour (0 * * * *), as written in SOURCE.md,
