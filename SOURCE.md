@@ -25,8 +25,8 @@
 | **License / terms** | Discord Terms of Service and Developer Terms. `robots.txt` blocks `/api/` but explicitly allows `/api/v*/invite`. We read only public, aggregate counts (no messages, no user data). | Steam Subscriber Agreement. Undocumented endpoint used by Steam's own store; `robots.txt` does not block `/api/`. | Same as front page. | Steam Web API Terms of Use: up to 100,000 calls per day; we use far fewer. Public data only, no key. |
 | **Collection frequency** | Every hour | Every hour | Every hour | Every hour |
 
-**Tracked games:** the project will track **30 games**. The manual samples use the first 5 below; the remaining 25 will be added before we begin automated collection. Every game must be paid (so it has a price) and have an official, permanent Discord invite.
-
+**Tracked games:** the project will track **30 games**. First, we manually sampled use the first 5 games (below); we added the remaining 25 before we begun the automated collection. Every game must be paid (so it has a price) and have a permanent Discord invite.
+The full list of 30 games is in `games.csv` (`app_id,invite,game_name`). `normalise.sh` uses it to match each Steam app ID with its Discord invite code and name.
 | Game | Steam app ID | Discord invite code |
 |---|---|---|
 | Phantom Blade Zero | 4115450 | `phantombladezero` |
@@ -35,7 +35,7 @@
 | Stardew Valley | 413150 | `stardewvalley` |
 | Football Manager 27 | 4530370 | `footballmanager` |
 
-All invite codes are official and permanent. The list mixes new releases (Phantom Blade Zero, Football Manager 27) with older games (Rust, Cyberpunk 2077, Stardew Valley), and expensive AAA games with a cheap indie game. The final 30 games will be a mix as well.
+The list mixes new releases (Phantom Blade Zero, Football Manager 27) with older games (Rust, Cyberpunk 2077, Stardew Valley), and expensive AAA games with a cheap indie game. The final 30 games are a mix as well.
 
 ---
 
@@ -121,7 +121,7 @@ Both stay under the 500 MB limit. Most of the raw size comes from the Discord re
 
 ## Limitations
 
-- **Time zone of the first samples.** All file names use UTC, as the project contract requires. The first manual samples (17–18 November 2026) were named in Israel time (UTC+2) before we noticed this rule. Since `raw/` is append-only, they were not renamed; `normalise.sh` will convert their timestamps to UTC.
+**Excluded samples.** All file names use UTC, as the project contract requires. The manual samples of 17, 18, 19 and 21 November 2026 were named in Israel time (UTC+2) by mistake. Since `raw/` is append-only, they were not renamed or deleted; `normalise.sh` leaves them out of the dataset.
 - **"Online" means online on Discord, not active in that server.** A member who is online and belongs to many servers is counted in all of them. We analyze changes over time, not the absolute number.
 - **Undocumented store endpoints.** Steam could change `featuredcategories` or `appdetails` during the semester; we will check them regularly.
 - **A tracked game may never be featured.** The Steam Winter Sale (late December to early January) is when almost every game is discounted, so it is the main natural experiment.
